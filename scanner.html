@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Регистрация гостей</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+  :root {
+    --bg:      #0a1628; --bg2:    #111f38; --bg3:    #162544;
+    --border:  #1e3a5f; --accent: #3b82f6; --accent2:#60a5fa;
+    --green:   #22c55e; --yellow: #f59e0b; --red:    #ef4444;
+    --text:    #e2e8f0; --muted:  #64748b;
+    --mono:    'JetBrains Mono', monospace;
+    --sans:    'Manrope', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── ЭКРАН ВХОДА ── */
+  #login-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 24px;
+  }
+  .login-card {
+    width: 100%; max-width: 360px;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 20px; overflow: hidden;
+  }
+  .login-header {
+    padding: 24px 24px 16px;
+    background: linear-gradient(135deg, #1d4ed8, #1e3a5f);
+    text-align: center;
+  }
+  .login-header .icon { font-size: 36px; margin-bottom: 8px; }
+  .login-header h1 { font-size: 18px; font-weight: 800; }
+  .login-header p { font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+  .login-body { padding: 20px 24px; }
+  .login-field { margin-bottom: 14px; }
+  .login-label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
+  .login-input {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 14px; color: var(--text);
+    font-family: var(--sans); font-size: 14px; outline: none; transition: border-color 0.2s;
+  }
+  .login-input:focus { border-color: var(--accent); }
+  .login-input::placeholder { color: var(--muted); }
+  .login-hint { font-size: 11px; color: var(--muted); margin-top: 5px; }
+  .login-btn {
+    width: 100%; padding: 13px; background: var(--accent);
+    border: none; border-radius: 10px; color: #fff;
+    font-family: var(--sans); font-size: 15px; font-weight: 700;
+    cursor: pointer; transition: opacity 0.15s; margin-top: 4px;
+  }
+  .login-btn:active { opacity: 0.8; }
+  #login-error {
+    margin-top: 10px; padding: 10px 14px; border-radius: 8px;
+    background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+    color: var(--red); font-size: 12px; font-weight: 600; display: none;
+  }
+
+  /* ── ГЛАВНЫЙ ЭКРАН ── */
+  #main-screen { display: none; flex-direction: column; flex: 1; }
+
+  header {
+    background: var(--bg2); border-bottom: 1px solid var(--border);
+    padding: 12px 14px; display: flex; align-items: center; gap: 10px;
+  }
+  .header-icon {
+    width: 36px; height: 36px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), #1d4ed8);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px;
+  }
+  header h1 { font-size: 16px; font-weight: 800; }
+  .guard-chip {
+    margin-left: auto; flex-shrink: 0;
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 10px 5px 8px;
+    cursor: pointer; max-width: 150px;
+  }
+  .guard-chip-text { font-size: 12px; font-weight: 700; color: var(--accent2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── SCANNER ── */
+  .scanner-outer {
+    margin: 12px 14px 0; position: relative;
+    border-radius: 16px; overflow: hidden; background: #000;
+    aspect-ratio: 1; contain: layout;
+  }
+  #reader { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; overflow: hidden; }
+  #reader video { border-radius: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important; }
+  #reader img, #reader canvas, #reader div[style*="border"] { display: none !important; }
+  #reader > div { position: absolute !important; inset: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important; }
+  .corners-outer { position: absolute; inset: 0; pointer-events: none; }
+  .corner-o { position: absolute; width: 22px; height: 22px; border-color: rgba(96,165,250,0.7); border-style: solid; border-width: 0; transition: border-color 0.3s; }
+  .corner-o.tl { top:14px; left:14px; border-top-width:1.5px; border-left-width:1.5px; border-radius:3px 0 0 0; }
+  .corner-o.tr { top:14px; right:14px; border-top-width:1.5px; border-right-width:1.5px; border-radius:0 3px 0 0; }
+  .corner-o.bl { bottom:14px; left:14px; border-bottom-width:1.5px; border-left-width:1.5px; border-radius:0 0 0 3px; }
+  .corner-o.br { bottom:14px; right:14px; border-bottom-width:1.5px; border-right-width:1.5px; border-radius:0 0 3px 0; }
+  .corners-outer.success .corner-o { border-color: var(--green); }
+  .scan-frame { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:65%; aspect-ratio:1/1; pointer-events:none; }
+  .scan-frame::before { content:''; position:absolute; inset:0; box-shadow:0 0 0 2000px rgba(0,0,0,0.38); }
+  .scan-box { position:absolute; inset:0; border:1px solid rgba(96,165,250,0.2); }
+  .corners-inner { position:absolute; inset:0; }
+  .corner-i { position:absolute; width:22px; height:22px; border-color:rgba(220,228,240,0.9); border-style:solid; border-width:0; transition:border-color 0.3s; }
+  .corner-i.tl { top:0; left:0; border-top-width:3px; border-left-width:3px; }
+  .corner-i.tr { top:0; right:0; border-top-width:3px; border-right-width:3px; }
+  .corner-i.bl { bottom:0; left:0; border-bottom-width:3px; border-left-width:3px; }
+  .corner-i.br { bottom:0; right:0; border-bottom-width:3px; border-right-width:3px; }
+  .corners-inner.success .corner-i { border-color: var(--green); }
+  .scan-line { position:absolute; left:0; width:100%; height:2px; background:linear-gradient(to right,transparent,var(--accent2),transparent); border-radius:2px; animation:scanMove 2s ease-in-out infinite; }
+  @keyframes scanMove { 0%{top:2%;opacity:0} 8%{opacity:1} 92%{opacity:1} 100%{top:98%;opacity:0} }
+  .scan-hint { position:absolute; bottom:0; left:0; right:0; padding:10px 16px; background:linear-gradient(to top,rgba(0,0,0,0.75),transparent); font-size:12px; font-weight:600; color:rgba(255,255,255,0.75); text-align:center; }
+
+  /* ── STATUS ── */
+  #status-pill {
+    margin: 8px 14px 0; padding: 9px 14px; border-radius: 10px;
+    font-size: 12px; font-weight: 700; text-align: center;
+    background: var(--bg3); color: var(--muted); border: 1px solid var(--border); transition: all 0.25s;
+  }
+  #status-pill.ok   { background:rgba(34,197,94,0.1);  color:var(--green);  border-color:rgba(34,197,94,0.3); }
+  #status-pill.warn { background:rgba(245,158,11,0.1); color:var(--yellow); border-color:rgba(245,158,11,0.3); }
+  #status-pill.err  { background:rgba(239,68,68,0.1);  color:var(--red);    border-color:rgba(239,68,68,0.3); }
+  #status-pill.load { background:rgba(59,130,246,0.1); color:var(--accent2);border-color:rgba(59,130,246,0.3); }
+  #status-pill.offline { background:rgba(245,158,11,0.1); color:var(--yellow); border-color:rgba(245,158,11,0.3); }
+
+  /* ── КНОПКА РУЧНОГО ПОИСКА ── */
+  .btn-manual {
+    margin: 8px 14px 0; width: calc(100% - 28px); padding: 11px;
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 10px;
+    color: var(--accent2); font-family: var(--sans); font-size: 13px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-manual:active { background: var(--bg2); }
+
+  /* ── STATS ── */
+  .stats { margin: 8px 14px 0; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stat { background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:8px 6px; text-align:center; }
+  .stat-num { font-size:20px; font-weight:800; font-family:var(--mono); }
+  .stat-num.blue   { color:var(--accent2); }
+  .stat-num.yellow { color:var(--yellow); }
+  .stat-num.red    { color:var(--red); }
+  .stat-lbl { font-size:9px; color:var(--muted); font-weight:600; letter-spacing:0.5px; text-transform:uppercase; margin-top:2px; }
+
+  /* ── SYNC BADGE ── */
+  #sync-badge {
+    margin: 6px 14px 0; padding: 7px 12px; border-radius: 8px;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    background: var(--bg2); border: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px;
+  }
+  #sync-badge.synced  { color: var(--green);  background:rgba(34,197,94,0.06);  border-color:rgba(34,197,94,0.2); }
+  #sync-badge.syncing { color: var(--accent2); background:rgba(59,130,246,0.06); border-color:rgba(59,130,246,0.2); }
+  #sync-badge.offline { color: var(--yellow); background:rgba(245,158,11,0.06); border-color:rgba(245,158,11,0.2); }
+  #sync-badge.queue     { color: var(--yellow); background:rgba(245,158,11,0.06); border-color:rgba(245,158,11,0.2); }
+  #sync-badge.key-error { color: var(--red);    background:rgba(239,68,68,0.08);  border-color:rgba(239,68,68,0.35);  font-weight:700; animation:keyErrPulse 2s ease-in-out infinite; }
+  @keyframes keyErrPulse { 0%,100%{opacity:1} 50%{opacity:0.65} }
+  /* Модал смены ключа */
+  #modal-keychange .modal-icon.key { background:rgba(239,68,68,0.15); }
+  #modal-keychange .key-msg { font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:12px; }
+  #modal-keychange .key-msg strong { color:var(--text); }
+  #modal-keychange .btn-relogin { background:var(--accent); color:#fff; }
+
+  /* ── LOG ── */
+  .log-wrap { margin: 8px 14px 16px; background:var(--bg2); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  .log-header { padding:10px 14px; font-size:10px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--border); }
+  #log-list { max-height:180px; overflow-y:auto; }
+  .log-item { padding:9px 14px; border-bottom:1px solid rgba(30,58,95,0.5); display:flex; flex-direction:column; gap:2px; animation:fadeSlide 0.25s ease; }
+  @keyframes fadeSlide { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+  .log-row1 { display:flex; align-items:center; gap:8px; }
+  .log-icon { width:16px; height:16px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:1; }
+  .log-name { flex:1; font-size:12px; color:#93c5fd; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .log-time { font-size:10px; color:var(--muted); font-family:var(--mono); white-space:nowrap; }
+  .log-sub { font-size:11px; color:var(--accent2); padding-left:24px; font-weight:600; }
+  .log-label { font-size:10px; font-weight:700; padding-left:24px; display:flex; align-items:center; gap:6px; }
+  .log-sync-badge { font-size:9px; font-weight:700; padding:1px 5px; border-radius:4px; transition:all 0.4s; }
+  .log-sync-badge.syncing { background:rgba(251,191,36,0.2); color:#fbbf24; }
+  .log-sync-badge.synced  { background:rgba(52,211,153,0.15); color:#34d399; }
+  .log-sync-badge.local   { background:rgba(148,163,184,0.15); color:#94a3b8; }
+  .log-empty { padding:16px; text-align:center; font-size:12px; color:var(--muted); }
+  /* Спиннер загрузки базы */
+  .load-spinner { display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,0.15); border-top-color:#60a5fa; border-radius:50%; animation:spin 0.75s linear infinite; vertical-align:middle; margin-right:7px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #load-status { text-align:center; color:#93c5fd; font-size:13px; margin-top:12px; min-height:20px; }
+
+  /* ── MODAL ── */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:100; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(4px); }
+  .modal-overlay.active { display:flex; }
+  .modal { background:var(--bg2); border:1px solid var(--border); border-radius:18px; width:100%; max-width:360px; overflow:hidden; animation:modalIn 0.2s ease; }
+  @keyframes modalIn { from{opacity:0;transform:scale(0.93)} to{opacity:1;transform:scale(1)} }
+  .modal-header { padding:16px 18px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+  .modal-icon { width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+  .modal-icon.new   { background:rgba(34,197,94,0.15); }
+  .modal-icon.dup   { background:rgba(245,158,11,0.15); }
+  .modal-icon.err   { background:rgba(239,68,68,0.15); }
+  .modal-icon.input { background:rgba(59,130,246,0.15); }
+  .modal-title { font-size:13px; font-weight:800; }
+  .modal-sub   { font-size:10px; color:var(--muted); margin-top:1px; }
+  .modal-body  { padding:14px 18px; }
+  .guest-appeal { font-size:11px; font-weight:600; color:var(--muted); letter-spacing:0.3px; margin-bottom:3px; }
+  .guest-name   { font-size:20px; font-weight:800; letter-spacing:-0.4px; line-height:1.2; margin-bottom:4px; }
+  .guest-org    { font-size:13px; color:var(--accent2); font-weight:600; margin-bottom:2px; }
+  .guest-pos    { font-size:12px; color:var(--muted); }
+  .info-row { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .info-badge { padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; font-family:var(--mono); }
+  .info-badge.id    { background:var(--bg3); color:var(--accent2); border:1px solid var(--border); }
+  .info-badge.warn  { background:rgba(245,158,11,0.12); color:var(--yellow); }
+  .info-badge.offline-badge { background:rgba(245,158,11,0.12); color:var(--yellow); border:1px solid rgba(245,158,11,0.3); }
+  .modal-footer { padding:12px 18px 16px; display:flex; gap:8px; }
+  .btn { flex:1; padding:12px; border:none; border-radius:10px; font-family:var(--sans); font-size:14px; font-weight:700; cursor:pointer; transition:opacity 0.15s; }
+  .btn:active { opacity:0.8; }
+  .btn-confirm { background:var(--green); color:#fff; }
+  .btn-cancel  { background:var(--bg3); color:var(--muted); border:1px solid var(--border); }
+  .btn-ok      { background:var(--accent); color:#fff; }
+  .btn-uncheck { background:var(--bg3); color:var(--red); border:1px solid rgba(239,68,68,0.3); font-size:12px; }
+  .dossier { display:grid; grid-template-columns:1fr 1fr; gap:1px; margin-top:12px; background:var(--border); border-radius:8px; overflow:hidden; }
+  .dossier-cell { background:var(--bg3); padding:7px 10px; }
+  .dossier-cell.full { grid-column:1/-1; }
+  .dossier-label { font-size:9px; font-weight:700; letter-spacing:0.8px; text-transform:uppercase; color:var(--muted); margin-bottom:2px; }
+  .dossier-value { font-size:12px; font-weight:700; color:var(--text); font-family:var(--mono); }
+  .dossier-value.accent { color:var(--accent2); }
+  .dossier-value.warn   { color:var(--yellow); }
+  .search-tabs { display:flex; gap:4px; background:var(--bg3); border-radius:8px; padding:3px; }
+  .search-tab { flex:1; padding:7px; background:transparent; border:none; border-radius:6px; font-family:var(--sans); font-size:12px; font-weight:700; color:var(--muted); cursor:pointer; transition:all 0.15s; }
+  .search-tab.active { background:var(--bg2); color:var(--accent2); box-shadow:0 1px 4px rgba(0,0,0,0.3); }
+  .search-card { padding:9px 12px; border-radius:8px; background:var(--bg3); border:1px solid var(--border); margin-bottom:6px; cursor:pointer; display:flex; align-items:center; gap:10px; }
+  .search-card:active { border-color:var(--accent); }
+  .search-card-info { flex:1; min-width:0; }
+  .search-card-name { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .search-card-sub  { font-size:11px; color:var(--accent2); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .search-card-id   { font-size:10px; font-family:var(--mono); color:var(--muted); margin-top:2px; }
+  .search-card-status { flex-shrink:0; font-size:10px; font-weight:700; padding:3px 8px; border-radius:10px; }
+  .search-card-status.checked { background:rgba(245,158,11,0.15); color:var(--yellow); }
+  .search-card-status.free    { background:rgba(34,197,94,0.12);  color:var(--green); }
+  .search-hint { font-size:11px; color:var(--muted); text-align:center; padding:16px 0; }
+  .prefix-input { display:flex; align-items:center; background:var(--bg3); border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-top:10px; }
+  .prefix-label { padding:10px 12px; font-family:var(--mono); font-size:14px; font-weight:700; color:var(--accent2); background:var(--bg2); border-right:1px solid var(--border); white-space:nowrap; }
+  .prefix-input input { flex:1; background:transparent; border:none; padding:10px 12px; color:var(--text); font-family:var(--mono); font-size:18px; font-weight:700; outline:none; letter-spacing:2px; }
+  .prefix-input input::placeholder { color:var(--muted); font-size:14px; letter-spacing:0; }
+  input[type="text"] { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:10px 12px; color:var(--text); font-family:var(--sans); font-size:14px; outline:none; transition:border-color 0.2s; }
+  input[type="text"]:focus { border-color:var(--accent); }
+  input[type="text"]::placeholder { color:var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ══ ЭКРАН ВХОДА ══ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="icon">🎫</div>
+      <h1>Регистрация гостей</h1>
+      <p>Система контроля доступа</p>
+    </div>
+    <div class="login-body">
+      <div class="login-field">
+        <div class="login-label">Ваше ФИО</div>
+        <input class="login-input" type="text" id="login-guard" placeholder="Петров П.П.">
+      </div>
+      <div class="login-field" id="key-field-wrap">
+        <div class="login-label">Ключ шифрования</div>
+        <input class="login-input" type="text" id="login-key" placeholder="Оставьте пустым если нет шифрования">
+        <div class="login-hint">Если данные загружены без шифрования — поле можно оставить пустым</div>
+      </div>
+      <button class="login-btn" onclick="doLogin()">Войти и загрузить данные</button>
+      <div id="load-status"></div>
+      <div id="login-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ГЛАВНЫЙ ЭКРАН ══ -->
+<div id="main-screen">
+
+  <header>
+    <div class="header-icon">🎫</div>
+    <div><h1>Регистрация гостей</h1></div>
+    <div class="guard-chip" onclick="openGuardModal()" id="guard-chip">
+      <span>👮</span>
+      <span class="guard-chip-text" id="guard-chip-name">—</span>
+    </div>
+  </header>
+
+  <div class="scanner-outer">
+    <div id="reader"></div>
+    <div class="corners-outer" id="scan-corners-outer">
+      <div class="corner-o tl"></div><div class="corner-o tr"></div>
+      <div class="corner-o bl"></div><div class="corner-o br"></div>
+    </div>
+    <div class="scan-frame">
+      <div class="scan-box"></div>
+      <div class="corners-inner" id="scan-corners-inner">
+        <div class="corner-i tl"></div><div class="corner-i tr"></div>
+        <div class="corner-i bl"></div><div class="corner-i br"></div>
+      </div>
+      <div class="scan-line"></div>
+    </div>
+    <div class="scan-hint">Наведите камеру на QR-код гостя</div>
+  </div>
+
+  <div id="status-pill">📷 Ожидание сканирования...</div>
+
+  <button class="btn-manual" onclick="openManual()">🔍 Найти гостя вручную</button>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-num blue"   id="cnt-ok">0</div><div class="stat-lbl">Отмечено</div></div>
+    <div class="stat"><div class="stat-num yellow" id="cnt-dup">0</div><div class="stat-lbl">Повторно</div></div>
+    <div class="stat"><div class="stat-num red"    id="cnt-err">0</div><div class="stat-lbl">Ошибок</div></div>
+  </div>
+
+  <div id="sync-badge">⏳ Загрузка базы...</div>
+
+  <div class="log-wrap">
+    <div class="log-header">Последние отметки</div>
+    <div id="log-list"><div class="log-empty">Сканирований пока нет</div></div>
+  </div>
+
+</div><!-- /main-screen -->
+
+
+<!-- ══ MODAL: НОВЫЙ ГОСТЬ ══ -->
+<div class="modal-overlay" id="modal-new">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon new">✅</div>
+      <div><div class="modal-title">Гость найден</div><div class="modal-sub">Подтвердите регистрацию</div></div>
+    </div>
+    <div class="modal-body">
+      <div class="guest-appeal" id="mn-appeal"></div>
+      <div class="guest-name"   id="mn-name">—</div>
+      <div class="guest-org"    id="mn-org">—</div>
+      <div class="guest-pos"    id="mn-pos">—</div>
+      <div class="info-row">
+        <span class="info-badge id" id="mn-id">—</span>
+        <span class="info-badge offline-badge" id="mn-offline" style="display:none">📵 Офлайн</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-cancel" onclick="closeModal('modal-new')">Отмена</button>
+      <button class="btn btn-confirm" onclick="confirmGuest()">✓ Зарегистрировать</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: УЖЕ ОТМЕЧЕН ══ -->
+<div class="modal-overlay" id="modal-dup">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon dup">⚠️</div>
+      <div><div class="modal-title">Уже зарегистрирован</div><div class="modal-sub">Гость был отмечен ранее</div></div>
+    </div>
+    <div class="modal-body">
+      <div class="guest-appeal" id="md-appeal"></div>
+      <div class="guest-name"   id="md-name">—</div>
+      <div class="guest-org"    id="md-org">—</div>
+      <div class="guest-pos"    id="md-pos">—</div>
+      <div class="dossier">
+        <div class="dossier-cell"><div class="dossier-label">ID гостя</div><div class="dossier-value accent" id="md-id">—</div></div>
+        <div class="dossier-cell"><div class="dossier-label">Комендант</div><div class="dossier-value" id="md-guard">—</div></div>
+        <div class="dossier-cell"><div class="dossier-label">Дата</div><div class="dossier-value warn" id="md-date">—</div></div>
+        <div class="dossier-cell"><div class="dossier-label">Время</div><div class="dossier-value warn" id="md-time">—</div></div>
+      </div>
+    </div>
+    <div class="modal-footer" style="flex-direction:column;gap:6px;">
+      <button class="btn btn-ok"      onclick="closeModal('modal-dup')">Понятно</button>
+      <button class="btn btn-uncheck" onclick="confirmUncheck()">↩ Отменить регистрацию</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: ПОДТВЕРЖДЕНИЕ ОТМЕНЫ ══ -->
+<div class="modal-overlay" id="modal-uncheck">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon err">↩</div>
+      <div><div class="modal-title">Отменить регистрацию?</div><div class="modal-sub">Отметка о прибытии будет удалена</div></div>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:13px;color:var(--muted);line-height:1.6;">
+        Данные о регистрации гостя <span id="mu-name" style="color:var(--text);font-weight:700;"></span> будут стёрты. Действие записывается в журнал.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-cancel" onclick="closeModal('modal-uncheck')">Назад</button>
+      <button class="btn" style="background:var(--red);color:#fff;" onclick="uncheckGuest()">Да, отменить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: КОМЕНДАНТ ══ -->
+<div class="modal-overlay" id="modal-guard">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon input">👮</div>
+      <div><div class="modal-title">Смена коменданта</div><div class="modal-sub">Измените ФИО дежурного</div></div>
+    </div>
+    <div class="modal-body">
+      <input type="text" id="guard-name-input" placeholder="Петров П.П." style="font-size:15px;font-weight:600;">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-cancel" onclick="closeModal('modal-guard')">Отмена</button>
+      <button class="btn btn-confirm" onclick="saveGuard()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: НЕ НАЙДЕН ══ -->
+<div class="modal-overlay" id="modal-err">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon err">❌</div>
+      <div><div class="modal-title" id="me-title">Гость не найден</div><div class="modal-sub" id="me-sub"></div></div>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:13px;color:var(--muted);line-height:1.5;" id="me-text"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ok" onclick="closeModal('modal-err')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: СМЕНА КЛЮЧА ══ -->
+<div class="modal-overlay" id="modal-keychange">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon key">🔑</div>
+      <div>
+        <div class="modal-title">База обновлена с новым ключом</div>
+        <div class="modal-sub">Необходим повторный вход</div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="key-msg">
+        На сервере загружена новая база гостей с <strong>изменённым ключом шифрования</strong>.<br><br>
+        Локальная база удалена. Для продолжения работы введите новый ключ и войдите снова.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-relogin" onclick="reloginAfterKeyChange()">🔑 Войти с новым ключом</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: РУЧНОЙ ПОИСК ══ -->
+<div class="modal-overlay" id="modal-manual">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-icon input">⌨️</div>
+      <div><div class="modal-title">Найти гостя</div><div class="modal-sub">По номеру или по ФИО</div></div>
+    </div>
+    <div class="modal-body" style="padding-bottom:8px;">
+      <div class="search-tabs">
+        <button class="search-tab active" id="tab-id"   onclick="switchTab('id')">По номеру</button>
+        <button class="search-tab"        id="tab-name" onclick="switchTab('name')">По ФИО</button>
+      </div>
+      <div id="panel-id">
+        <div class="prefix-input">
+          <div class="prefix-label">GUEST-</div>
+          <input type="text" id="manual-num" inputmode="numeric" pattern="[0-9]*" placeholder="0001" maxlength="6">
+        </div>
+      </div>
+      <div id="panel-name" style="display:none;">
+        <input type="text" id="search-name" placeholder="Введите часть ФИО..." style="margin-top:10px;" oninput="onSearchInput()">
+        <div id="search-results" style="margin-top:8px;max-height:220px;overflow-y:auto;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-cancel" onclick="closeModal('modal-manual')">Отмена</button>
+      <button class="btn btn-ok" id="btn-submit-id" onclick="submitManual()">Проверить</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+'use strict';
+
+// ════════════════════════════════════════════════════════
+//  КОНФИГУРАЦИЯ
+// ════════════════════════════════════════════════════════
+const GITHUB_USER  = 'armrusemb-droid';
+const GITHUB_REPO  = 'scanner';
+const CONFIG_URL   = `https://raw.githubusercontent.com/${GITHUB_USER}/${GITHUB_REPO}/main/config.json`;
+const SYNC_INTERVAL_MS = 2 * 60 * 1000; // Проверка версии каждые 2 минуты
+
+let API_URL    = '';
+let encKey     = '';   // ключ шифрования
+let guardName  = '';
+
+// Локальный кеш: Map<id, { id, appeal2, name, org, position, check_enc }>
+let guestCache = new Map();
+let lastVersion = 0;
+let syncTimer   = null;
+let isOnline    = navigator.onLine;
+let offlineQueue = []; // [{id, check_enc, logData, type}] — ждут отправки
+
+let stats = { ok: 0, dup: 0, err: 0 };
+let lastScanned = '';
+let lastScanTime = 0;
+let pendingGuest = null;       // гость ожидающий подтверждения
+let pendingUncheckId = null;
+let clientIP = '';
+let clientUA = '';
+
+// ════════════════════════════════════════════════════════
+//  IndexedDB — локальное хранилище базы и офлайн-очереди
+//  База хранится 7 дней, при несовпадении версии — удаляется
+// ════════════════════════════════════════════════════════
+
+const DB_NAME    = 'GuestManagerDB';
+const DB_VERSION = 1;
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 дней
+
+let _db = null;
+
+function openDB() {
+  if (_db) return Promise.resolve(_db);
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      // Хранилище для метаданных: версия, дата сохранения
+      if (!db.objectStoreNames.contains('meta'))
+        db.createObjectStore('meta');
+      // Хранилище для гостей: ключ = id гостя
+      if (!db.objectStoreNames.contains('guests'))
+        db.createObjectStore('guests', { keyPath: 'id' });
+      // Хранилище для офлайн-очереди
+      if (!db.objectStoreNames.contains('queue'))
+        db.createObjectStore('queue', { autoIncrement: true });
+    };
+    req.onsuccess = e => { _db = e.target.result; resolve(_db); };
+    req.onerror   = () => reject(req.error);
+  });
+}
+
+function dbGet(store, key) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror   = () => reject(req.error);
+  }));
+}
+
+function dbPut(store, value, key) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = key !== undefined
+      ? tx.objectStore(store).put(value, key)
+      : tx.objectStore(store).put(value);
+    req.onsuccess = () => resolve();
+    req.onerror   = () => reject(req.error);
+  }));
+}
+
+function dbDelete(store, key) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror   = () => reject(req.error);
+  }));
+}
+
+function dbClear(store) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).clear();
+    req.onsuccess = () => resolve();
+    req.onerror   = () => reject(req.error);
+  }));
+}
+
+function dbGetAll(store) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror   = () => reject(req.error);
+  }));
+}
+
+function dbGetAllWithKeys(store) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const result = [];
+    tx.objectStore(store).openCursor().onsuccess = e => {
+      const cursor = e.target.result;
+      if (cursor) { result.push({ key: cursor.key, value: cursor.value }); cursor.continue(); }
+      else resolve(result);
+    };
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+
+// Сохраняем всю базу гостей в IndexedDB (сырые зашифрованные записи)
+async function saveGuestsToDB(guests, version) {
+  try {
+    await dbClear('guests');
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('guests', 'readwrite');
+      const store = tx.objectStore('guests');
+      guests.forEach(g => store.put(g));
+      tx.oncomplete = resolve;
+      tx.onerror    = () => reject(tx.error);
+    });
+    await dbPut('meta', { version, savedAt: Date.now() }, 'cacheInfo');
+  } catch(e) { /* не критично — работаем без кеша */ }
+}
+
+// Проверяем есть ли актуальный локальный кеш
+async function getLocalCache() {
+  try {
+    const info = await dbGet('meta', 'cacheInfo');
+    if (!info) return null;
+    // Проверяем возраст
+    if (Date.now() - info.savedAt > MAX_AGE_MS) {
+      await dbClear('guests');
+      await dbDelete('meta', 'cacheInfo');
+      return null; // устарел — удаляем
+    }
+    return info; // { version, savedAt }
+  } catch(e) { return null; }
+}
+
+// Загружаем офлайн-очередь из IndexedDB в память
+async function loadQueueFromDB() {
+  try {
+    const items = await dbGetAllWithKeys('queue');
+    offlineQueue = items.map(i => ({ ...i.value, _dbKey: i.key }));
+  } catch(e) { offlineQueue = []; }
+}
+
+// Сохраняем один элемент очереди в IndexedDB, возвращаем его dbKey
+async function saveQueueItemToDB(item) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('queue', 'readwrite');
+      const req = tx.objectStore('queue').add(item);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror   = () => reject(req.error);
+    });
+  } catch(e) { return null; }
+}
+
+// Удаляем отправленный элемент из IndexedDB
+async function removeQueueItemFromDB(dbKey) {
+  if (dbKey == null) return;
+  try { await dbDelete('queue', dbKey); } catch(e) {}
+}
+
+
+const AES_SALT = 'GuestManagerV2_AES_SALT_2026';
+const AES_ITER = 100000;
+
+// Кеш производного ключа — не пересчитываем PBKDF2 каждый раз
+let _cachedCryptoKey = null;
+let _cachedPassword  = null;
+
+async function getCryptoKey(password) {
+  if (_cachedCryptoKey && _cachedPassword === password) return _cachedCryptoKey;
+  const pwdBytes  = new TextEncoder().encode(password);
+  const saltBytes = new TextEncoder().encode(AES_SALT);
+  const baseKey = await crypto.subtle.importKey(
+    'raw', pwdBytes, 'PBKDF2', false, ['deriveBits']
+  );
+  const keyBits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBytes, iterations: AES_ITER, hash: 'SHA-1' },
+    baseKey, 256
+  );
+  const encKey = await crypto.subtle.importKey(
+    'raw', keyBits, { name: 'AES-CBC' }, false, ['encrypt', 'decrypt']
+  );
+  const hmacKey = await crypto.subtle.importKey(
+    'raw', keyBits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']
+  );
+  _cachedCryptoKey = { encKey, hmacKey };
+  _cachedPassword  = password;
+  return _cachedCryptoKey;
+}
+
+function base64Encode(bytes) {
+  let b = '';
+  bytes.forEach(byte => b += String.fromCharCode(byte));
+  return btoa(b);
+}
+function base64Decode(str) {
+  const b = atob(str);
+  const bytes = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) bytes[i] = b.charCodeAt(i);
+  return bytes;
+}
+
+async function encodeField(json, key) {
+  if (!key) {
+    const bytes = new TextEncoder().encode(json);
+    return 'raw:' + base64Encode(bytes);
+  }
+  try {
+    const { encKey, hmacKey } = await getCryptoKey(key);
+    const iv        = crypto.getRandomValues(new Uint8Array(16));
+    const plaintext = new TextEncoder().encode(json);
+    const cipher    = await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, encKey, plaintext);
+    const ct        = new Uint8Array(cipher);
+    const hmacSig   = await crypto.subtle.sign('HMAC', hmacKey, concatBytes(iv, ct));
+    const hmac      = new Uint8Array(hmacSig);
+    const result    = concatBytes(iv, ct, hmac);
+    return 'aes:' + base64Encode(result);
+  } catch(e) {
+    const bytes = new TextEncoder().encode(json);
+    return 'raw:' + base64Encode(bytes);
+  }
+}
+
+async function decodeField(encoded, key) {
+  if (!encoded) return '';
+  const prefix = encoded.slice(0, 4);
+  const body   = encoded.slice(4);
+  if (prefix === 'aes:') {
+    if (!key) return '[зашифровано — ключ не указан]';
+    try {
+      const { encKey, hmacKey } = await getCryptoKey(key);
+      const raw  = base64Decode(body);
+      const iv   = raw.slice(0, 16);
+      const hmac = raw.slice(raw.length - 32);
+      const ct   = raw.slice(16, raw.length - 32);
+      const valid = await crypto.subtle.verify('HMAC', hmacKey, hmac, concatBytes(iv, ct));
+      if (!valid) return '';
+      const plain = await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, encKey, ct);
+      return new TextDecoder().decode(plain);
+    } catch(e) { return ''; }
+  }
+  if (prefix === 'raw:') {
+    return new TextDecoder().decode(base64Decode(body));
+  }
+  return encoded;
+}
+
+  function concatBytes(...arrays) {
+  const total = arrays.reduce((n, a) => n + a.length, 0);
+  const out   = new Uint8Array(total);
+  let offset  = 0;
+  for (const a of arrays) { out.set(a, offset); offset += a.length; }
+  return out;
+}
+
+// ════════════════════════════════════════════════════════
+//  ЭКРАН ВХОДА
+// ════════════════════════════════════════════════════════
+
+
+// Ключ читается прямо из URL при каждом вызове
+function getKeyFromUrl() {
+  return new URLSearchParams(window.location.search).get('key') || '';
+}
+
+async function doLogin() {
+  const guardInput = document.getElementById('login-guard').value.trim();
+  // Ключ: из URL (QR-код) → из поля ввода
+  const keyInput   = document.getElementById('login-key').value.trim();
+  encKey = getKeyFromUrl() || keyInput;
+
+  // Если ключ взят из поля (не из URL) — обновляем URL, чтобы при следующем
+  // автовходе использовался актуальный ключ, а не устаревший из старой ссылки
+  if (keyInput && !getKeyFromUrl()) {
+    const params = new URLSearchParams(window.location.search);
+    params.set('key', keyInput);
+    history.replaceState(null, '', window.location.pathname + '?' + params.toString() + window.location.hash);
+  }
+
+
+  if (!guardInput) {
+    showLoginError('Введите ваше ФИО');
+    document.getElementById('login-guard').style.borderColor = 'var(--red)';
+    return;
+  }
+  guardName = guardInput;
+
+  // Сбрасываем кеш производного ключа при каждом входе
+  _cachedCryptoKey = null;
+  _cachedPassword  = null;
+
+  sessionStorage.setItem('guardName', guardName);
+
+  showLoginError('');
+  const btn = document.querySelector('.login-btn');
+  btn.disabled = true;
+  btn.textContent = 'Загружаем...';
+
+  function setLoadStatus(text) {
+    document.getElementById('load-status').innerHTML =
+      `<span class="load-spinner"></span>${text}`;
+  }
+  function clearLoadStatus() {
+    document.getElementById('load-status').innerHTML = '';
+  }
+
+  try {
+    setLoadStatus('Подключение к серверу...');
+    await loadConfig();
+
+    // Восстанавливаем офлайн-очередь из IndexedDB
+    await loadQueueFromDB();
+
+    // Проверяем локальный кеш
+    const cacheInfo = await getLocalCache();
+
+    if (cacheInfo) {
+      // Есть локальная копия — пробуем загрузить из неё
+      setLoadStatus('Загрузка из локальной базы...');
+      const localGuests = await dbGetAll('guests');
+
+      if (localGuests.length > 0) {
+        // Проверяем ключ на первом госте из кеша
+        const keyOk = await checkEncKey(localGuests[0]);
+        if (!keyOk) throw new Error('Неверный ключ шифрования. Проверьте ключ и войдите снова.');
+
+        await decodeGuestsInChunks(localGuests);
+        clearLoadStatus();
+        startApp();
+
+        // Проверяем версию в фоне — не блокируем вход
+        checkVersionAfterLogin(cacheInfo.version);
+        return;
+      }
+    }
+
+    // Локального кеша нет — загружаем с сервера
+    setLoadStatus('Загрузка базы гостей...');
+    await loadGuests();
+    clearLoadStatus();
+    startApp();
+
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = 'Войти и загрузить данные';
+    clearLoadStatus();
+
+    if (e.message && e.message.includes('ключ')) {
+      // Неверный ключ — очищаем локальный кеш (он шифровался другим ключом)
+      try { await dbClear('guests'); await dbDelete('meta', 'cacheInfo'); } catch(_) {}
+
+      // Убираем ключ из URL — пользователь должен ввести правильный вручную
+      const cleanUrl = window.location.pathname + window.location.hash;
+      history.replaceState(null, '', cleanUrl);
+
+      // Убираем подсказку «Ключ из QR-кода» и показываем поле ввода ключа
+      const wrap = document.getElementById('key-field-wrap');
+      const sibling = wrap && wrap.nextElementSibling;
+      if (sibling && sibling.textContent.includes('QR')) sibling.remove();
+      wrap.style.display = '';
+      document.getElementById('login-key').value = '';
+      document.getElementById('login-key').focus();
+    }
+
+    showLoginError('Ошибка загрузки: ' + e.message);
+  }
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+// ════════════════════════════════════════════════════════
+//  ЗАГРУЗКА CONFIG И ГОСТЕЙ
+// ════════════════════════════════════════════════════════
+
+async function loadConfig() {
+  const r = await fetch(CONFIG_URL + '?t=' + Date.now());
+  if (!r.ok) throw new Error('Не удалось загрузить config.json');
+  const cfg = await r.json();
+  API_URL = cfg.api_url || '';
+  if (!API_URL) throw new Error('api_url не найден в config.json');
+}
+
+// Проверяет что ключ подходит к первой записи
+async function checkEncKey(firstGuest) {
+  try {
+    const testJson = await decodeField(firstGuest.guest_enc, encKey);
+    const testData = JSON.parse(testJson);
+    return typeof testData === 'object' && testData !== null &&
+           typeof testData.name === 'string' && testData.name.length > 0;
+  } catch(e) { return false; }
+}
+
+// Фоновая проверка версии сразу после входа из кеша
+async function checkVersionAfterLogin(localVersion) {
+  try {
+    const serverVersion = await getVersion();
+    if (!serverVersion) return; // нет связи — работаем с кешем
+    if (String(serverVersion) !== String(localVersion)) {
+      updateSyncBadge('syncing', '🔄 База обновлена на сервере, загружаем...');
+
+      const keyOk = await checkNewServerKey();
+      if (!keyOk) {
+        await handleKeyChange();
+        return;
+      }
+
+      // Ключ подходит — очищаем кеш и загружаем свежую базу
+      await dbClear('guests');
+      await dbDelete('meta', 'cacheInfo');
+      await loadGuests();
+      updateSyncBadge('synced', `✅ База обновлена: ${guestCache.size} гостей`);
+    }
+    // Версии совпадают — кеш актуален, ничего не делаем
+  } catch(e) {
+    /* ошибки сети — молча продолжаем */
+  }
+}
+
+async function loadGuests() {
+  const r = await fetch(API_URL + '?action=getGuests');
+  if (!r.ok) throw new Error('Ошибка сервера: ' + r.status);
+  const data = await r.json();
+  if (!data.success) throw new Error(data.message || 'Ошибка получения гостей');
+
+  const guests = data.guests || [];
+
+  const loadEl = document.getElementById('load-status');
+  if (loadEl && guests.length > 0) {
+    loadEl.innerHTML = `<span class="load-spinner"></span>Расшифровка ${guests.length} гостей...`;
+  }
+
+  if (guests.length === 0) { guestCache.clear(); return; }
+
+  // Проверяем ключ
+  if (!await checkEncKey(guests[0])) {
+    throw new Error('Неверный ключ шифрования. Проверьте ключ и войдите снова.');
+  }
+
+  // Сохраняем сырые зашифрованные данные в IndexedDB (до расшифровки)
+  const serverVersion = await getVersion();
+  saveGuestsToDB(guests, serverVersion || Date.now()); // не ждём — фон
+
+  // Расшифровываем порциями
+  guestCache.clear();
+  await decodeGuestsInChunks(guests);
+}
+
+async function decodeGuestsInChunks(guests) {
+  const CHUNK = 100; // гостей за один тик
+  const loadEl = document.getElementById('load-status');
+
+  for (let i = 0; i < guests.length; i += CHUNK) {
+    const slice = guests.slice(i, i + CHUNK);
+    for (const g of slice) {
+      try {
+        const gJson = await decodeField(g.guest_enc, encKey);
+        const gData = JSON.parse(gJson);
+        guestCache.set(g.id, {
+          id:        g.id,
+          appeal2:   gData.appeal2  || '',
+          name:      gData.name     || '',
+          org:       gData.org      || '',
+          position:  gData.position || '',
+          check_enc: g.check_enc    || ''
+        });
+      } catch(e) { /* повреждённую запись пропускаем */ }
+    }
+    // Обновляем спиннер с прогрессом и отдаём управление браузеру
+    if (loadEl) {
+      const done = Math.min(i + CHUNK, guests.length);
+      loadEl.innerHTML = `<span class="load-spinner"></span>Расшифровка ${done} / ${guests.length} гостей...`;
+    }
+    // Отдаём браузеру один кадр — интерфейс не замерзает
+    await new Promise(r => setTimeout(r, 0));
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  ЗАПУСК ОСНОВНОГО ПРИЛОЖЕНИЯ
+// ════════════════════════════════════════════════════════
+
+async function getVersion() {
+  try {
+    const r = await fetch(API_URL + '?action=getVersion');
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.version || null;
+  } catch(e) { return null; }
+}
+
+// Скачивает первую запись с сервера и проверяет, подходит ли текущий ключ.
+// Возвращает true если ключ верный, false если нет или ошибка сети.
+async function checkNewServerKey() {
+  try {
+    const r = await fetch(API_URL + '?action=getGuests');
+    if (!r.ok) return true; // сетевая ошибка — не блокируем, попробуем позже
+    const data = await r.json();
+    if (!data.success) return true;
+    const guests = data.guests || [];
+    if (guests.length === 0) return true; // пустая база — ключ не важен
+    return await checkEncKey(guests[0]);
+  } catch(e) { return true; } // сетевая ошибка — молча
+}
+
+// Вызывается когда обнаружена новая база с несовпадающим ключом:
+// 1. Останавливаем сканер и таймер синхронизации
+// 2. Уничтожаем локальный кеш
+// 3. Показываем модал с предложением перезайти
+async function handleKeyChange() {
+  // Останавливаем синхронизацию
+  if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+
+  // Останавливаем сканер
+  if (html5QrCode) {
+    try { await html5QrCode.stop(); } catch(e) {}
+  }
+
+  // Уничтожаем локальный кеш
+  try {
+    await dbClear('guests');
+    await dbDelete('meta', 'cacheInfo');
+  } catch(e) {}
+
+  // Очищаем кеш в памяти
+  guestCache.clear();
+
+  // Обновляем бейдж
+  updateSyncBadge('key-error', '🔑 База обновлена с новым ключом — необходим повторный вход');
+
+  // Закрываем все открытые модалы и показываем модал смены ключа
+  ['modal-new','modal-dup','modal-uncheck','modal-guard','modal-err','modal-manual'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+  document.getElementById('modal-keychange').classList.add('active');
+}
+
+// Переход на экран входа после смены ключа
+function reloginAfterKeyChange() {
+  document.getElementById('modal-keychange').classList.remove('active');
+
+  // Сбрасываем состояние приложения
+  guestCache.clear();
+  lastVersion = 0;
+  stats = { ok: 0, dup: 0, err: 0 };
+  pendingGuest = null;
+  pendingUncheckId = null;
+  _cachedCryptoKey = null;
+  _cachedPassword  = null;
+  encKey = '';
+
+  // Убираем ключ из URL — чтобы doLogin() не подхватил старый ключ из адресной строки
+  const cleanUrl = window.location.pathname + window.location.hash;
+  history.replaceState(null, '', cleanUrl);
+
+  // Убираем подсказку «Ключ получен из QR-кода» если она была добавлена
+  const hint = document.querySelector('#login-body-wrap .qr-key-hint') ||
+               (() => {
+                 // ищем по тексту — подсказка вставлялась как div после key-field-wrap
+                 const wrap = document.getElementById('key-field-wrap');
+                 if (wrap && wrap.nextElementSibling &&
+                     wrap.nextElementSibling.textContent.includes('QR')) {
+                   return wrap.nextElementSibling;
+                 }
+                 return null;
+               })();
+  if (hint) hint.remove();
+
+  // Показываем поле ключа и очищаем его
+  document.getElementById('key-field-wrap').style.display = '';
+  document.getElementById('login-key').value = '';
+
+  // Переключаем экраны
+  document.getElementById('main-screen').style.display  = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+
+  // Сбрасываем кнопку входа
+  const btn = document.querySelector('.login-btn');
+  btn.disabled = false;
+  btn.textContent = 'Войти и загрузить данные';
+  document.getElementById('load-status').innerHTML = '';
+  showLoginError('');
+
+  document.getElementById('login-key').focus();
+}
+
+async function startApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-screen').style.display  = 'flex';
+
+  document.getElementById('guard-chip-name').textContent = guardName;
+  document.getElementById('guard-name-input').value = guardName;
+
+  clientUA = await detectUA();
+  try {
+    const r = await fetch('https://api.ipify.org?format=json');
+    clientIP = (await r.json()).ip || '';
+  } catch(e) { clientIP = 'unknown'; }
+
+  updateSyncBadge('synced', `✅ База загружена: ${guestCache.size} гостей`);
+
+  // Сохраняем версию
+  const ver = await getVersion();
+  if (ver) lastVersion = ver;
+
+  startSyncTimer();
+  startScanner();
+  processOfflineQueue();
+
+  window.addEventListener('online',  onNetworkOnline);
+  window.addEventListener('offline', onNetworkOffline);
+}
+
+// ════════════════════════════════════════════════════════
+//  СИНХРОНИЗАЦИЯ (проверка версии каждые 2 мин)
+// ════════════════════════════════════════════════════════
+
+function startSyncTimer() {
+  if (syncTimer) clearInterval(syncTimer);
+  syncTimer = setInterval(checkVersion, SYNC_INTERVAL_MS);
+}
+
+async function checkVersion() {
+  if (!isOnline) return;
+  try {
+    const ver = await getVersion();
+    if (ver && ver !== lastVersion) {
+      updateSyncBadge('syncing', '🔄 Обновление базы...');
+
+      const keyOk = await checkNewServerKey();
+      if (!keyOk) {
+        await handleKeyChange();
+        return;
+      }
+
+      await loadGuests();
+      lastVersion = ver;
+      updateSyncBadge('synced', `✅ База обновлена: ${guestCache.size} гостей`);
+    }
+  } catch(e) {
+    /* ошибки сети — молча */
+  }
+}
+
+function onNetworkOnline() {
+  isOnline = true;
+  updateSyncBadge('synced', '🌐 Соединение восстановлено');
+  checkVersion();
+  processOfflineQueue();
+}
+
+function onNetworkOffline() {
+  isOnline = false;
+  updateSyncBadge('offline', '📵 Офлайн — работа из кеша');
+}
+
+function updateSyncBadge(type, text) {
+  const el = document.getElementById('sync-badge');
+  el.className = type;
+  el.textContent = text;
+}
+
+// ════════════════════════════════════════════════════════
+//  СКАНЕР
+// ════════════════════════════════════════════════════════
+
+let html5QrCode = null;
+
+function startScanner() {
+  if (!html5QrCode) {
+    html5QrCode = new Html5Qrcode('reader');
+  }
+  const config = {
+    fps: 10,
+    qrbox: (w, h) => { const s = Math.round(Math.min(w,h) * 0.65); return { width: s, height: s }; }
+  };
+  Html5Qrcode.getCameras().then(cams => {
+    if (!cams.length) { setStatus('err', '❌ Камера не найдена'); return; }
+    const cam = cams.find(c => /back|rear|environment/i.test(c.label)) || cams[cams.length - 1];
+    html5QrCode.start(cam.id, config, onScan, () => {})
+      .then(() => { fixScanFrame(); setTimeout(fixScanFrame, 500); })
+      .catch(() => {
+        html5QrCode.start({ facingMode: 'environment' }, config, onScan, () => {})
+          .then(() => { fixScanFrame(); setTimeout(fixScanFrame, 500); })
+          .catch(() => setStatus('err', '❌ Нет доступа к камере'));
+      });
+  }).catch(() => {
+    html5QrCode.start({ facingMode: 'environment' }, config, onScan, () => {})
+      .catch(() => setStatus('err', '❌ Нет доступа к камере'));
+  });
+}
+
+function onScan(text) {
+  const now = Date.now();
+  if (text === lastScanned && now - lastScanTime < 3500) return;
+  lastScanned = text; lastScanTime = now;
+  const co = document.getElementById('scan-corners-outer');
+  const ci = document.getElementById('scan-corners-inner');
+  if (co) { co.classList.add('success'); setTimeout(() => co.classList.remove('success'), 800); }
+  if (ci) { ci.classList.add('success'); setTimeout(() => ci.classList.remove('success'), 800); }
+  processID(text.trim());
+}
+
+// ════════════════════════════════════════════════════════
+//  ОБРАБОТКА ID ГОСТЯ (из QR или ручного ввода)
+// ════════════════════════════════════════════════════════
+
+function processID(id) {
+  if (!id) return;
+  setTimeout(() => vibrate([40, 30, 80]), 0);
+
+  const guest = guestCache.get(id);
+  if (!guest) {
+    stats.err++;
+    updateStats();
+    showErr('Гость не найден', `ID: ${id}. Проверьте правильность QR-кода.`);
+    setStatus('err', '❌ Гость не найден: ' + id);
+    return;
+  }
+
+  if (guest.check_enc && guest.check_enc !== '') {
+    // Уже зарегистрирован
+    stats.dup++;
+    updateStats();
+    showModalDup(guest);
+    setStatus('warn', '⚠️ Гость уже был отмечен');
+    vibrate([300]);
+  } else {
+    // Новый гость
+    pendingGuest = guest;
+    showModalNew(guest);
+    setStatus('ok', '✅ Гость найден — подтвердите');
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  РЕГИСТРАЦИЯ ГОСТЯ
+// ════════════════════════════════════════════════════════
+
+async function confirmGuest() {
+  if (!pendingGuest) return;
+  const guest = pendingGuest;
+  pendingGuest = null;
+  closeModal('modal-new');
+
+  const now   = new Date();
+  const date  = now.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric' });
+  const time  = now.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+
+  const checkData = { checkedDate: date, checkedTime: time, guard: guardName };
+  const checkEnc  = await encodeField(JSON.stringify(checkData), encKey);
+
+  // Обновляем кеш немедленно
+  guest.check_enc = checkEnc;
+  guestCache.set(guest.id, guest);
+
+  stats.ok++;
+  updateStats();
+  const logId = addLog('ok', guest, time);
+  setStatus('ok', '✅ Зарегистрирован: ' + guest.name);
+  vibrate([80, 40, 80]);
+
+  const logData = {
+    date: date, time: time, id: guest.id,
+    name: guest.name, org: guest.org,
+    guard: guardName, action: 'Регистрация',
+    ip: clientIP, device: clientUA
+  };
+
+  if (isOnline) {
+    setStatus('load', '⏳ Отправка на сервер...');
+    const ok = await sendConfirm(guest.id, checkEnc, logData);
+    if (ok) {
+      updateLogSync(logId, 'synced');
+      setStatus('ok', '✅ Зарегистрирован: ' + guest.name);
+    } else {
+      updateLogSync(logId, 'local');
+      setStatus('warn', '📵 Сохранено локально — отправим при связи');
+    }
+  } else {
+    const item = { type: 'confirm', id: guest.id, check_enc: checkEnc, logData, logId };
+    const dbKey = await saveQueueItemToDB(item);
+    offlineQueue.push({ ...item, _dbKey: dbKey });
+    updateLogSync(logId, 'local');
+    updateSyncBadge('queue', `📵 Офлайн: ${offlineQueue.length} в очереди`);
+  }
+
+  setTimeout(() => setStatus('', '📷 Ожидание сканирования...'), 3000);
+}
+
+async function sendConfirm(id, checkEnc, logData) {
+  try {
+    // Apps Script требует POST без preflight — используем text/plain
+    const body = JSON.stringify({ action: 'confirm', id, check_enc: checkEnc });
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body
+    });
+    const d = await r.json();
+
+    if (d.alreadyChecked) {
+      // Конфликт: кто-то зарегистрировал раньше
+      const existCheckJson = await decodeField(d.check_enc, encKey);
+      const existCheck = JSON.parse(existCheckJson);
+
+      // Обновляем кеш реальными данными
+      const guest = guestCache.get(id);
+      if (guest) { guest.check_enc = d.check_enc; guestCache.set(id, guest); }
+
+      // Лог конфликта
+      const conflictLog = {
+        ...logData, action: 'Конфликт: повторная регистрация',
+        firstGuard: existCheck.guard || '', firstTime: existCheck.checkedTime || ''
+      };
+      await sendLog(conflictLog);
+
+      showConflictNotification(guest, existCheck);
+      return true;
+    }
+
+    if (d.success) {
+      await sendLog(logData);
+      return true;
+    }
+    return false;
+  } catch(e) {
+    return false;
+  }
+}
+
+function showConflictNotification(guest, existCheck) {
+  const name = guest ? guest.name : '—';
+  showErr(
+    '⚠️ Конфликт регистрации',
+    `${name} уже зарегистрирован комендантом ${existCheck.guard || '—'} в ${existCheck.checkedTime || '—'}. Ваша отметка отменена.`
+  );
+}
+
+async function sendLog(logData) {
+  try {
+    const data_enc = await encodeField(JSON.stringify(logData), encKey);
+    const body = JSON.stringify({ action: 'log', timestamp: Date.now().toString(), data_enc });
+    await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body
+    });
+  } catch(e) { /* не критично */ }
+}
+
+// ════════════════════════════════════════════════════════
+//  ОТМЕНА РЕГИСТРАЦИИ (UNCHECK)
+// ════════════════════════════════════════════════════════
+
+function confirmUncheck() {
+  document.getElementById('mu-name').textContent = document.getElementById('md-name').textContent;
+  closeModal('modal-dup');
+  openModal('modal-uncheck');
+}
+
+async function uncheckGuest() {
+  if (!pendingUncheckId) return;
+  const id = pendingUncheckId;
+  pendingUncheckId = null;
+  closeModal('modal-uncheck');
+
+  // Обновляем кеш
+  const guest = guestCache.get(id);
+  if (guest) { guest.check_enc = ''; guestCache.set(id, guest); }
+
+  stats.dup = Math.max(0, stats.dup - 1);
+  updateStats();
+  const uncheckLogId = addLog('uncheck', guest || { name: id, org: '' }, nowTime());
+  setStatus('warn', '↩ Регистрация отменена');
+  vibrate([100, 50, 100]);
+
+  const now  = new Date();
+  const logData = {
+    date: now.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric' }),
+    time: now.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit', second:'2-digit' }),
+    id, name: guest ? guest.name : id, org: guest ? guest.org : '',
+    guard: guardName, action: 'Отмена регистрации', ip: clientIP, device: clientUA
+  };
+
+  if (isOnline) {
+    try {
+      const body = JSON.stringify({ action: 'uncheck', id });
+      await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body });
+      await sendLog(logData);
+      updateLogSync(uncheckLogId, 'synced');
+    } catch(e) {
+      updateLogSync(uncheckLogId, 'local');
+      const item = { type: 'uncheck', id, logData, logId: uncheckLogId };
+      const dbKey = await saveQueueItemToDB(item);
+      offlineQueue.push({ ...item, _dbKey: dbKey });
+    }
+  } else {
+    updateLogSync(uncheckLogId, 'local');
+    const item = { type: 'uncheck', id, logData, logId: uncheckLogId };
+    const dbKey = await saveQueueItemToDB(item);
+    offlineQueue.push({ ...item, _dbKey: dbKey });
+    updateSyncBadge('queue', `📵 Офлайн: ${offlineQueue.length} в очереди`);
+  }
+
+  setTimeout(() => setStatus('', '📷 Ожидание сканирования...'), 2500);
+}
+
+// ════════════════════════════════════════════════════════
+//  ОФЛАЙН-ОЧЕРЕДЬ
+// ════════════════════════════════════════════════════════
+
+async function processOfflineQueue() {
+  if (!isOnline || offlineQueue.length === 0) return;
+
+  const total = offlineQueue.length;
+  const queue = [...offlineQueue];
+  offlineQueue = [];
+  let done = 0;
+
+  for (const item of queue) {
+    // Показываем какой именно элемент сейчас отправляется
+    const guestName = item.logData && item.logData.name ? item.logData.name : item.id;
+    updateSyncBadge('syncing',
+      `🔄 Синхронизация ${done + 1} из ${total}: ${guestName}`
+    );
+
+    // Если запись в логе не существует (перезапуск после офлайна) — создаём её
+    const badgeExists = item.logId && document.getElementById('badge-' + item.logId);
+    if (!badgeExists) {
+      const guest = guestCache.get(item.id) || { name: guestName, org: '' };
+      const logTime = item.logData && item.logData.time ? item.logData.time : nowTime();
+      item.logId = addLog(item.type === 'uncheck' ? 'uncheck' : 'ok', guest, logTime);
+    }
+
+    try {
+      if (item.type === 'confirm') {
+        await sendConfirm(item.id, item.check_enc, item.logData);
+      } else if (item.type === 'uncheck') {
+        const body = JSON.stringify({ action: 'uncheck', id: item.id });
+        await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body });
+        await sendLog(item.logData);
+      }
+      // Успешно — помечаем в логе и удаляем из IndexedDB
+      if (item.logId) updateLogSync(item.logId, 'synced');
+      await removeQueueItemFromDB(item._dbKey);
+      done++;
+    } catch(e) {
+      // Не отправилось — возвращаем в очередь, сбрасываем значок
+      if (item.logId) updateLogSync(item.logId, 'local');
+      offlineQueue.push(item);
+    }
+  }
+
+  if (offlineQueue.length === 0) {
+    updateSyncBadge('synced', `✅ Синхронизировано: ${done} из ${total}`);
+  } else {
+    updateSyncBadge('queue', `⚠️ Отправлено ${done} из ${total}, не удалось: ${offlineQueue.length}`);
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  МОДАЛЫ
+// ════════════════════════════════════════════════════════
+
+function showModalNew(g) {
+  document.getElementById('mn-appeal').textContent = g.appeal2 || '';
+  document.getElementById('mn-name').textContent   = g.name    || '—';
+  document.getElementById('mn-org').textContent    = g.org     || '—';
+  document.getElementById('mn-pos').textContent    = g.position|| '—';
+  document.getElementById('mn-id').textContent     = g.id      || '—';
+  document.getElementById('mn-offline').style.display = isOnline ? 'none' : 'inline-block';
+  openModal('modal-new');
+}
+
+async function showModalDup(g) {
+  pendingUncheckId = g.id;
+
+  let chkDate = '—', chkTime = '—', chkGuard = '—';
+  if (g.check_enc) {
+    try {
+      const cJson = await decodeField(g.check_enc, encKey);
+      const c = JSON.parse(cJson);
+      chkDate  = c.checkedDate  || '—';
+      chkTime  = c.checkedTime  || '—';
+      chkGuard = c.guard        || '—';
+    } catch(e) {}
+  }
+
+  document.getElementById('md-appeal').textContent = g.appeal2   || '';
+  document.getElementById('md-name').textContent   = g.name      || '—';
+  document.getElementById('md-org').textContent    = g.org       || '—';
+  document.getElementById('md-pos').textContent    = g.position  || '—';
+  document.getElementById('md-id').textContent     = g.id        || '—';
+  document.getElementById('md-date').textContent   = chkDate;
+  document.getElementById('md-time').textContent   = chkTime;
+  document.getElementById('md-guard').textContent  = chkGuard;
+  openModal('modal-dup');
+}
+
+function showErr(title, text) {
+  document.getElementById('me-title').textContent = title;
+  document.getElementById('me-text').textContent  = text || '';
+  document.getElementById('me-sub').textContent   = '';
+  openModal('modal-err');
+}
+
+function openModal(id)  { document.getElementById(id).classList.add('active'); }
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+  if (id === 'modal-new' && pendingGuest) {
+    pendingGuest = null;
+    setStatus('', '📷 Ожидание сканирования...');
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  КОМЕНДАНТ
+// ════════════════════════════════════════════════════════
+
+function openGuardModal() {
+  document.getElementById('guard-name-input').value = guardName;
+  openModal('modal-guard');
+  setTimeout(() => document.getElementById('guard-name-input').focus(), 150);
+}
+function saveGuard() {
+  const val = document.getElementById('guard-name-input').value.trim();
+  if (!val) {
+    document.getElementById('guard-name-input').style.borderColor = 'var(--red)';
+    setTimeout(() => document.getElementById('guard-name-input').style.borderColor = '', 1000);
+    return;
+  }
+  guardName = val;
+  sessionStorage.setItem('guardName', guardName);
+  document.getElementById('guard-chip-name').textContent = guardName;
+  closeModal('modal-guard');
+}
+document.getElementById('guard-name-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveGuard(); });
+
+// ════════════════════════════════════════════════════════
+//  РУЧНОЙ ПОИСК
+// ════════════════════════════════════════════════════════
+
+let currentTab = 'id';
+let searchTimer = null;
+
+function openManual() {
+  currentTab = 'id';
+  document.getElementById('manual-num').value  = '';
+  document.getElementById('search-name').value = '';
+  document.getElementById('search-results').innerHTML = '<div class="search-hint">Начните вводить ФИО</div>';
+  switchTab('id');
+  openModal('modal-manual');
+  setTimeout(() => document.getElementById('manual-num').focus(), 150);
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-id').classList.toggle('active', tab === 'id');
+  document.getElementById('tab-name').classList.toggle('active', tab === 'name');
+  document.getElementById('panel-id').style.display   = tab === 'id'   ? '' : 'none';
+  document.getElementById('panel-name').style.display = tab === 'name' ? '' : 'none';
+  document.getElementById('btn-submit-id').style.display = tab === 'id' ? '' : 'none';
+  setTimeout(() => document.getElementById(tab === 'id' ? 'manual-num' : 'search-name').focus(), 100);
+}
+
+function submitManual() {
+  const num = document.getElementById('manual-num').value.trim();
+  if (!num) return;
+  closeModal('modal-manual');
+  processID('GUEST-' + num.padStart(4, '0'));
+}
+
+let searchDebounce = null;
+function onSearchInput() {
+  clearTimeout(searchDebounce);
+  const q = document.getElementById('search-name').value.trim();
+  if (q.length < 2) {
+    document.getElementById('search-results').innerHTML = '<div class="search-hint">Введите минимум 2 символа</div>';
+    return;
+  }
+  searchDebounce = setTimeout(() => doLocalSearch(q), 250);
+}
+
+// Поиск полностью локальный — по кешу
+function doLocalSearch(q) {
+  const ql = q.toLowerCase();
+  const results = [];
+  guestCache.forEach(g => {
+    if (g.name.toLowerCase().includes(ql) || g.org.toLowerCase().includes(ql)) {
+      results.push(g);
+    }
+  });
+  results.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  renderSearchResults(results.slice(0, 30));
+}
+
+function renderSearchResults(results) {
+  const box = document.getElementById('search-results');
+  if (!results.length) { box.innerHTML = '<div class="search-hint">Ничего не найдено</div>'; return; }
+  box.innerHTML = results.map(g => {
+    const checked = g.check_enc && g.check_enc !== '';
+    return `<div class="search-card" onclick="selectSearchResult('${g.id}')">
+      <div class="search-card-info">
+        <div class="search-card-name">${esc(g.name)}</div>
+        <div class="search-card-sub">${esc(g.org)}</div>
+        <div class="search-card-id">${g.id}${g.position ? ' · ' + esc(g.position) : ''}</div>
+      </div>
+      <div class="search-card-status ${checked ? 'checked' : 'free'}">${checked ? '✓ Отмечен' : '○ Свободен'}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectSearchResult(id) {
+  closeModal('modal-manual');
+  processID(id);
+}
+
+function esc(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ════════════════════════════════════════════════════════
+//  ВСПОМОГАТЕЛЬНЫЕ
+// ════════════════════════════════════════════════════════
+
+function setStatus(type, text) {
+  const el = document.getElementById('status-pill');
+  el.className = type || '';
+  el.textContent = text;
+}
+
+const LOG_ICONS  = { ok:'✅', dup:'⚠️', err:'❌', uncheck:'↩️' };
+const LOG_COLORS = { ok:'var(--green)', dup:'var(--yellow)', err:'var(--red)', uncheck:'#94a3b8' };
+const LOG_LABELS = { ok:'Зарегистрирован', dup:'Уже отмечен', err:'Ошибка', uncheck:'Отмена регистрации' };
+
+function addLog(type, guest, time) {
+  const list = document.getElementById('log-list');
+  const empty = list.querySelector('.log-empty');
+  if (empty) empty.remove();
+  const item = document.createElement('div');
+  item.className = 'log-item';
+  const logId = 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2,6);
+  item.setAttribute('data-log-id', logId);
+  const showSync = (type === 'ok' || type === 'uncheck');
+  const syncBadge = showSync
+    ? `<span class="log-sync-badge syncing" id="badge-${logId}">⏳ отправка</span>`
+    : '';
+  item.innerHTML = `
+    <div class="log-row1">
+      <div class="log-icon">${LOG_ICONS[type] || '•'}</div>
+      <div class="log-name">${esc(guest.name || '—')}</div>
+      <div class="log-time">${time}</div>
+    </div>
+    ${guest.org ? `<div class="log-sub">${esc(guest.org)}</div>` : ''}
+    <div class="log-label" style="color:${LOG_COLORS[type]||'var(--muted)'};">${LOG_LABELS[type]||''}${syncBadge}</div>`;
+  list.insertBefore(item, list.firstChild);
+  while (list.children.length > 50) list.removeChild(list.lastChild);
+  return logId;
+}
+
+function updateLogSync(logId, state) {
+  const badge = document.getElementById('badge-' + logId);
+  if (!badge) return;
+  const labels = { syncing: '⏳ отправка', synced: '☁️ синхронизировано', local: '📵 локально' };
+  badge.className = 'log-sync-badge ' + state;
+  badge.textContent = labels[state] || state;
+}
+
+function updateStats() {
+  document.getElementById('cnt-ok').textContent  = stats.ok;
+  document.getElementById('cnt-dup').textContent = stats.dup;
+  document.getElementById('cnt-err').textContent = stats.err;
+}
+
+function nowTime() {
+  return new Date().toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+function vibrate(p) { if (navigator.vibrate) navigator.vibrate(p); }
+
+document.addEventListener('touchstart', () => { if (navigator.vibrate) navigator.vibrate(0); }, { once: true, passive: true });
+
+async function detectUA() {
+  const ua = navigator.userAgent;
+  let os = '', model = '';
+  const mA = ua.match(/Android ([0-9.]+)/);
+  if (mA) {
+    os = 'Android ' + mA[1];
+    const mM = ua.match(/;\s*([^;)]+?)\s+Build\//);
+    if (mM && mM[1].trim() !== 'K') model = mM[1].trim();
+  } else if (/iPhone OS ([0-9_]+)/.test(ua)) {
+    os = 'iOS ' + ua.match(/iPhone OS ([0-9_]+)/)[1].replace(/_/g, '.'); model = 'iPhone';
+  } else if (/iPad.*OS ([0-9_]+)/.test(ua)) {
+    os = 'iPadOS ' + ua.match(/OS ([0-9_]+)/)[1].replace(/_/g, '.'); model = 'iPad';
+  } else if (/Windows/.test(ua)) { os = 'Windows'; model = 'PC'; }
+  else if (/Mac OS X/.test(ua))  { os = 'macOS'; model = 'Mac'; }
+  let br = '';
+  if (/Chrome\/([0-9]+)/.test(ua) && !/Edg|OPR/.test(ua)) br = 'Chrome ' + ua.match(/Chrome\/([0-9]+)/)[1];
+  else if (/Firefox\/([0-9]+)/.test(ua)) br = 'Firefox ' + ua.match(/Firefox\/([0-9]+)/)[1];
+  else if (/Edg\/([0-9]+)/.test(ua))    br = 'Edge '    + ua.match(/Edg\/([0-9]+)/)[1];
+  else if (/Safari\//.test(ua))         br = 'Safari';
+  return (model ? model + ' · ' : '') + os + (br ? ' / ' + br : '');
+}
+
+function fixScanFrame() {
+  const frame = document.querySelector('.scan-frame');
+  if (!frame) return;
+  if (!CSS.supports('aspect-ratio', '1')) {
+    const w = frame.getBoundingClientRect().width;
+    if (w > 0) frame.style.height = w + 'px';
+  }
+}
+if (window.ResizeObserver) new ResizeObserver(fixScanFrame).observe(document.querySelector('.scanner-outer') || document.body);
+window.addEventListener('resize', fixScanFrame);
+[100, 300, 600, 1200].forEach(t => setTimeout(fixScanFrame, t));
+
+document.getElementById('manual-num').addEventListener('keydown', e => { if (e.key === 'Enter') submitManual(); });
+document.getElementById('search-name').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { clearTimeout(searchDebounce); const q = document.getElementById('search-name').value.trim(); if (q.length >= 2) doLocalSearch(q); }
+});
+document.getElementById('login-guard').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+document.getElementById('login-key').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+// Инициализация формы входа — выполняется после загрузки всего DOM и скриптов
+(function initLoginForm() {
+  const urlKey     = getKeyFromUrl();
+  const savedGuard = (function(){ try { return sessionStorage.getItem('guardName') || ''; } catch(e){ return ''; } })();
+
+  if (savedGuard) {
+    document.getElementById('login-guard').value = savedGuard;
+  }
+
+  if (urlKey) {
+    // Ключ в URL — скрываем поле ввода ключа
+    document.getElementById('key-field-wrap').style.display = 'none';
+    if (savedGuard) {
+      doLogin();  // имя известно — автовход
+    } else {
+      const hint = document.createElement('div');
+      hint.style.cssText = 'text-align:center;font-size:13px;color:var(--accent2);margin-top:8px;';
+      hint.textContent = '🔑 Ключ получен из QR-кода';
+      document.getElementById('key-field-wrap').insertAdjacentElement('afterend', hint);
+      document.getElementById('login-guard').focus();
+    }
+  }
+})();
+</script>
+</body>
+</html>
